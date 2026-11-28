@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import type { IUser } from "./auth.interface.js";
 import { pool } from "../../config/db.js";
-import jwt from 'jsonwebtoken';
+import jwt, { type SignOptions } from 'jsonwebtoken';
 import config from "../../config/env.js";
 
 const createUserIntoDB = async (payLoad: IUser) => {
@@ -38,12 +38,14 @@ const loginUserFromDB = async (payLoad: { email: string, password: string }) => 
 
     const jwtPayload = {
         id: user.rows[0].id,
-        name: user.rows[0].name,
-        email: user.rows[0].email,
         role: user.rows[0].role
     }
 
-    const token = jwt.sign(jwtPayload, config.jwt_token as string, { expiresIn: '1h' });
+    const options : SignOptions = {
+        expiresIn: config.jwt_expires_in as NonNullable<SignOptions["expiresIn"]>
+    }
+
+    const token = jwt.sign(jwtPayload, config.jwt_token as string, options);
 
     delete user.rows[0].password;
     delete user.rows[0].created_at;
