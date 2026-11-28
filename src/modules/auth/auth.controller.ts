@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
-import { userService } from "./auth.service.js";
+import { authService } from "./auth.service.js";
 
 const createUser = async (req: Request, res: Response) => {
     try {
-        const result = await userService.createUserIntoDB(req.body);
+        const result = await authService.createUserIntoDB(req.body);
 
         res.status(201).json({
             success: true,
@@ -42,12 +42,12 @@ const createUser = async (req: Request, res: Response) => {
 
 const loginUser = async(req: Request, res: Response)=>{
     try{
-        const result = await userService.loginUserFromDB(req.body);
+        const result = await authService.loginUserFromDB(req.body);
 
         res.status(200).json({
             success: true,
             message: "Login successful",
-            data: result.rows[0]
+            data: result
         })
     }
     catch(error : any){
@@ -60,7 +60,7 @@ const loginUser = async(req: Request, res: Response)=>{
 
 }
 
-export const userController = {
+export const authController = {
     createUser,
     loginUser
 }

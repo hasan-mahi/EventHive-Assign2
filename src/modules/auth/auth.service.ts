@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import type { IUser } from "./auth.interface.js";
 import { pool } from "../../config/db.js";
+import jwt from 'jsonwebtoken';
+import config from "../../config/env.js";
 
 const createUserIntoDB = async (payLoad: IUser) => {
     const { name, email, password, role } = payLoad;
@@ -26,19 +28,30 @@ const loginUserFromDB = async (payLoad: { email: string, password: string }) => 
         `, [email])
 
     if (user.rowCount === 0) {
-        throw new Error("Invalid Credentials");
+        throw new Error("Invalid email or password");
     }
 
     const matchPassword = await bcrypt.compare(password, user.rows[0].password);
     if (!matchPassword) {
-        throw new Error("Invalid Credentials");
+        throw new Error("Invalid email or password");
     }
 
+    const jwtPayload = {
+        id: user.rows[0].id,
+        name: user.rows[0].name,
+        email: user.rows[0].email,
+        role: user.rows[0].role
+    }
+
+    const token = jwt.sign(jwtPayload, config.jwt_token as string, { expiresIn: '1h' });
+
     delete user.rows[0].password;
-    return user;
+    delete user.rows[0].created_at;
+    delete user.rows[0].updated_at;
+    return { token, user: user.rows[0] };
 }
 
-export const userService = {
+export const authService = {
     createUserIntoDB,
     loginUserFromDB
 }
