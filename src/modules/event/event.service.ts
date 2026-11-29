@@ -43,10 +43,11 @@ const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
 
     const organizer = await pool.query(`
        SELECT * FROM events
-       WHERE id=$1, organizer_id=$2 
+       WHERE id=$1 AND organizer_id=$2 
         `, [id, user_id])
+    
 
-    if (!organizer) {
+    if (organizer.rowCount === 0) {
         throw new Error("Access Denied")
     }
 
@@ -61,16 +62,37 @@ const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
         total_seats = COALESCE($6, total_seats),
         price = COALESCE($7, price),
 
-        updated_at = NOW(),
+        updated_at = NOW()
+
         WHERE id=$8 RETURNING *
-        `, [title ?? null, description ?? null, category ?? null, date ?? null, location ?? null, total_seats ?? null, price ?? null])
+        `, [title ?? null, description ?? null, category ?? null, date ?? null, location ?? null, total_seats ?? null, price ?? null, id])
 
     return result
+}
+
+const deleteEventFromDB = async(id: string, user_id: string)=>{
+        const organizer = await pool.query(`
+       SELECT * FROM events
+       WHERE id=$1 AND organizer_id=$2 
+        `, [id, user_id])
+    
+
+    if (organizer.rowCount === 0) {
+        throw new Error("Access Denied")
+    }
+
+    const result = await pool.query(`
+        DELETE FROM events
+        WHERE id=$1 
+        `,[id])
+
+    return result;
 }
 
 export const eventService = {
     createEventIntoDB,
     getAllEventFromDB,
     getOneEventFromDB,
-    updateEventIntoDB
+    updateEventIntoDB,
+    deleteEventFromDB
 }
