@@ -1,7 +1,7 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { authService } from "./auth.service.js";
 
-const createUser = async (req: Request, res: Response) => {
+const createUser = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const result = await authService.createUserIntoDB(req.body);
 
@@ -12,36 +12,12 @@ const createUser = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        if (error.code === "23505") {
-            return res.status(409).json({
-                success: false,
-                message: "Email already registered"
-            });
-        }
-
-        // Invalid role
-        if (error.code === "23514") {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid user role"
-            });
-        }
-
-        res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+        next(error)
     }
 }
 
-const loginUser = async(req: Request, res: Response)=>{
-    try{
+const loginUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
         const result = await authService.loginUserFromDB(req.body);
 
         res.status(200).json({
@@ -50,12 +26,8 @@ const loginUser = async(req: Request, res: Response)=>{
             data: result
         })
     }
-    catch(error : any){
-          res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+    catch (error: any) {
+        next(error)
     }
 
 }

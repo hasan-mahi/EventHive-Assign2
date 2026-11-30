@@ -7,6 +7,31 @@ import config from "../../config/env.js";
 const createUserIntoDB = async (payLoad: IUser) => {
     const { name, email, password, role } = payLoad;
 
+    if (!name || !email || !password) {
+        const error: any = new Error("Name, email and password are required");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const existingUser = await pool.query(`
+        SELECT * FROM users
+        WHERE email = $1
+    `, [email]);
+
+    if (existingUser.rows.length > 0) {
+        const error: any = new Error("Email already registered");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const userRole = role || "attendee";
+
+    if (userRole !== "attendee" && userRole !== "organizer") {
+        const error: any = new Error("Invalid user role");
+        error.statusCode = 400;
+        throw error;
+    }
+
     const hashPassword = await bcrypt.hash(password, 10);
 
     const result = await pool.query(`
@@ -22,18 +47,28 @@ const createUserIntoDB = async (payLoad: IUser) => {
 const loginUserFromDB = async (payLoad: { email: string, password: string }) => {
     const { email, password } = payLoad;
 
+    if (!email || !password) {
+        const error: any = new Error("Email and password are required");
+        error.statusCode = 400;
+        throw error;
+    }
+
     const user = await pool.query(`
         SELECT * FROM users
         WHERE email = $1
         `, [email])
 
-    if (user.rowCount === 0) {
-        throw new Error("Invalid email or password");
+    if (user.rows.length === 0) {
+        const error: any = new Error("Invalid email or password");
+        error.statusCode = 401;
+        throw error;
     }
 
     const matchPassword = await bcrypt.compare(password, user.rows[0].password);
     if (!matchPassword) {
-        throw new Error("Invalid email or password");
+        const error: any = new Error("Invalid email or password");
+        error.statusCode = 401;
+        throw error;
     }
 
     const jwtPayload = {
@@ -41,7 +76,7 @@ const loginUserFromDB = async (payLoad: { email: string, password: string }) => 
         role: user.rows[0].role
     }
 
-    const options : SignOptions = {
+    const options: SignOptions = {
         expiresIn: config.jwt_expires_in as NonNullable<SignOptions["expiresIn"]>
     }
 
