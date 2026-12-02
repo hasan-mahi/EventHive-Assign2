@@ -7,12 +7,6 @@ import config from "../../config/env.js";
 const createUserIntoDB = async (payLoad: IUser) => {
     const { name, email, password, role } = payLoad;
 
-    // if (!name || !email || !password) {
-    //     const error: any = new Error("Name, email and password are required");
-    //     error.statusCode = 400;
-    //     throw error;
-    // }
-
     const existingUser = await pool.query(`
         SELECT * FROM users
         WHERE email = $1
@@ -23,14 +17,6 @@ const createUserIntoDB = async (payLoad: IUser) => {
         error.statusCode = 409;
         throw error;
     }
-
-    // const userRole = role || "attendee";
-
-    // if (userRole !== "attendee" && userRole !== "organizer") {
-    //     const error: any = new Error("Invalid user role");
-    //     error.statusCode = 400;
-    //     throw error;
-    // }
 
     const hashPassword = await bcrypt.hash(password, 10);
 
@@ -46,12 +32,6 @@ const createUserIntoDB = async (payLoad: IUser) => {
 
 const loginUserFromDB = async (payLoad: { email: string, password: string }) => {
     const { email, password } = payLoad;
-
-    // if (!email || !password) {
-    //     const error: any = new Error("Email and password are required");
-    //     error.statusCode = 400;
-    //     throw error;
-    // }
 
     const user = await pool.query(`
         SELECT * FROM users
