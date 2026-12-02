@@ -30,12 +30,34 @@ const getAllEventFromDB = async () => {
 }
 
 const getOneEventFromDB = async (id: string) => {
-    const result = await pool.query(`
+
+    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        const error: any = new Error("Invalid event ID");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const eventResult = await pool.query(`
         SELECT * FROM events
         WHERE id=$1
         `, [id])
 
-    return result;
+    if (eventResult.rowCount === 0) {
+        const error: any = new Error("Event not found");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    const event = eventResult.rows[0];
+
+    const organizerResult = await pool.query(`
+        SELECT id, name, email FROM users
+        WHERE id = $1
+    `, [event.organizer_id]);
+
+    event.organizer = organizerResult.rows[0];
+
+    return event;
 }
 
 const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
@@ -45,7 +67,7 @@ const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
        SELECT * FROM events
        WHERE id=$1 AND organizer_id=$2 
         `, [id, user_id])
-    
+
 
     if (organizer.rowCount === 0) {
         throw new Error("Access Denied")
@@ -70,12 +92,12 @@ const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
     return result
 }
 
-const deleteEventFromDB = async(id: string, user_id: string)=>{
-        const organizer = await pool.query(`
+const deleteEventFromDB = async (id: string, user_id: string) => {
+    const organizer = await pool.query(`
        SELECT * FROM events
        WHERE id=$1 AND organizer_id=$2 
         `, [id, user_id])
-    
+
 
     if (organizer.rowCount === 0) {
         throw new Error("Access Denied")
@@ -84,7 +106,7 @@ const deleteEventFromDB = async(id: string, user_id: string)=>{
     const result = await pool.query(`
         DELETE FROM events
         WHERE id=$1 
-        `,[id])
+        `, [id])
 
     return result;
 }

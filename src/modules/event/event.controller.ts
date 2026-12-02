@@ -1,7 +1,7 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { eventService } from "./event.service.js";
 
-const createEvent = async (req: Request, res: Response) => {
+const createEvent = async (req: Request, res: Response, next:NextFunction) => {
     try {
         const user_id = req.user?.id
         const result = await eventService.createEventIntoDB({ ...req.body, user_id });
@@ -13,15 +13,11 @@ const createEvent = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+   next(error);
     }
 }
 
-const getAllEvent = async (req: Request, res: Response) => {
+const getAllEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const result = await eventService.getAllEventFromDB();
 
@@ -32,15 +28,11 @@ const getAllEvent = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+next(error)
     }
 }
 
-const getOneEvent = async (req: Request, res: Response) => {
+const getOneEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { id } = req.params;
         const result = await eventService.getOneEventFromDB(id as string);
@@ -48,19 +40,15 @@ const getOneEvent = async (req: Request, res: Response) => {
         res.status(200).json({
             success: true,
             message: "Event Retrieved Successfully",
-            data: result.rows[0]
+            data: result
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+next(error)
     }
 }
 
-const updateEvent = async (req: Request, res: Response) => {
+const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { id } = req.params;
         const user_id = req.user?.id;
@@ -73,11 +61,7 @@ const updateEvent = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+ next(error);
     }
 }
 

@@ -1,7 +1,7 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { bookingService } from "./booking.service.js";
 
-const bookTicket = async (req: Request, res: Response) => {
+const bookTicket = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const user_id = req.user?.id;
         const result = await bookingService.bookTicketIntoDB(user_id, req.body);
@@ -13,15 +13,12 @@ const bookTicket = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+next(error)
     }
 }
 
-const userBooking = async (req: Request, res: Response) => {
+const userBooking = async (req: Request, res: Response, next: NextFunction
+) => {
     try {
         const user_id = req.user?.id;
         const result = await bookingService.userBookingFromDB(user_id);
@@ -33,15 +30,11 @@ const userBooking = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+next(error)
     }
 }
 
-const cancelBooking = async (req: Request, res: Response) => {
+const cancelBooking = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { id } = req.params;
         const user_id = req.user?.id;
@@ -55,11 +48,7 @@ const cancelBooking = async (req: Request, res: Response) => {
         })
     }
     catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error.message,
-            error: error
-        })
+next(error);
     }
 }
 
