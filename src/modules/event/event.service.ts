@@ -10,7 +10,9 @@ const createEventIntoDB = async (payLoad: IEvent) => {
         `, [user_id])
 
     if (user.rowCount === 0) {
-        throw new Error("User not exists");
+        const error: any = new Error("User not found");
+        error.statusCode = 404;
+        throw error;
     }
 
     const result = await pool.query(`
@@ -24,19 +26,13 @@ const createEventIntoDB = async (payLoad: IEvent) => {
 const getAllEventFromDB = async () => {
     const result = await pool.query(`
        SELECT * FROM events 
+       ORDER BY created_at DESC
         `)
 
     return result;
 }
 
 const getOneEventFromDB = async (id: string) => {
-
-    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
-        const error: any = new Error("Invalid event ID");
-        error.statusCode = 400;
-        throw error;
-    }
-
     const eventResult = await pool.query(`
         SELECT * FROM events
         WHERE id=$1
@@ -63,50 +59,152 @@ const getOneEventFromDB = async (id: string) => {
 const updateEventIntoDB = async (id: string, payLoad: IEvent) => {
     const { user_id, title, description, category, date, location, total_seats, price } = payLoad;
 
-    const organizer = await pool.query(`
-       SELECT * FROM events
-       WHERE id=$1 AND organizer_id=$2 
-        `, [id, user_id])
+    const event = await pool.query(`
+        SELECT * FROM events
+        WHERE id = $1
+    `, [id]);
 
-
-    if (organizer.rowCount === 0) {
-        throw new Error("Access Denied")
+    if (event.rowCount === 0) {
+        const error: any = new Error("Event not found");
+        error.statusCode = 404;
+        throw error;
     }
 
-    const result = await pool.query(`
-        UPDATE events
-        SET
-        title = COALESCE($1, title),
-        description = COALESCE($2, description),
-        category = COALESCE($3, category),
-        date = COALESCE($4, date),
-        location = COALESCE($5, location),
-        total_seats = COALESCE($6, total_seats),
-        price = COALESCE($7, price),
+    if (String(event.rows[0].organizer_id) !== String(user_id)) {
+        const error: any = new Error("You are not allowed to update this event");
+        error.statusCode = 403;
+        throw error;
+    }
 
-        updated_at = NOW()
+    const updateFields: string[] = [];
+    const values: any[] = [];
 
-        WHERE id=$8 RETURNING *
-        `, [title ?? null, description ?? null, category ?? null, date ?? null, location ?? null, total_seats ?? null, price ?? null, id])
+    // 5. Check title
+    if (payLoad.title !== undefined) {
+        values.push(payLoad.title);
+        updateFields.push(`title = $${values.length}`);
+    }
 
-    return result
-}
+    // 6. Check description
+    if (payLoad.description !== undefined) {
+        values.push(payLoad.description);
+        updateFields.push(`description = $${values.length}`);
+    }
+
+    // 7. Check category
+    if (payLoad.category !== undefined) {
+        values.push(payLoad.category);
+        updateFields.push(`category = $${values.length}`);
+    }
+
+    // 8. Check date
+    if (payLoad.date !== undefined) {
+        values.push(payLoad.date);
+        updateFields.push(`date = $${values.length}`);
+    }
+
+    // 9. Check location
+    if (payLoad.location !== undefined) {
+        values.push(payLoad.location);
+        updateFields.push(`location = $${values.length}`);
+    }
+
+    // 10. Check price
+    if (payLoad.price !== undefined) {
+        values.push(payLoad.price);
+        updateFields.push(`price = $${values.length}`);
+    }
+
+    // 11. Check total seats
+    if (payLoad.total_seats !== undefined) {
+
+        // How many tickets have been sold?
+        const soldResult = await pool.query(
+            `SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+             FROM bookings
+             WHERE event_id = $1 AND status = 'confirmed'`,
+            [id]
+        );
+
+        const sold = Number(soldResult.rows[0].sold);
+
+        // Cannot have fewer seats than tickets sold
+        if (payLoad.total_seats < sold) {
+            const error: any = new Error("Total seats cannot be less than tickets sold");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        // Calculate remaining seats
+        const available = payLoad.total_seats - sold;
+
+        values.push(payLoad.total_seats);
+        updateFields.push(`total_seats = $${values.length}`);
+
+        values.push(available);
+        updateFields.push(`available_seats = $${values.length}`);
+    }
+
+    // 12. Update time
+    updateFields.push(`updated_at = NOW()`);
+
+    // 13. Add event ID
+    values.push(id);
+
+    // 14. Update the database
+    const result = await pool.query(
+        `UPDATE events
+         SET ${updateFields.join(", ")}
+         WHERE id = $${values.length}
+         RETURNING *`,
+        values
+    );
+
+    return result;
+};
 
 const deleteEventFromDB = async (id: string, user_id: string) => {
-    const organizer = await pool.query(`
-       SELECT * FROM events
-       WHERE id=$1 AND organizer_id=$2 
-        `, [id, user_id])
+    // STEP 1: Find the event
+    const event = await pool.query(
+        `SELECT * FROM events WHERE id = $1`,
+        [id]
+    );
 
-
-    if (organizer.rowCount === 0) {
-        throw new Error("Access Denied")
+    // STEP 2: Check if event exists
+    if (event.rowCount === 0) {
+        const error: any = new Error("Event not found");
+        error.statusCode = 404;
+        throw error;
     }
 
-    const result = await pool.query(`
-        DELETE FROM events
-        WHERE id=$1 
-        `, [id])
+    // STEP 3: Check if this user owns the event
+    if (String(event.rows[0].organizer_id) !== String(user_id)) {
+        const error: any = new Error("You are not allowed to delete this event");
+        error.statusCode = 403;
+        throw error;
+    }
+    // STEP 4: Check if the event has confirmed bookings
+    const bookings = await pool.query(
+        `SELECT * FROM bookings
+         WHERE event_id = $1
+         AND status = 'confirmed'`,
+        [id]
+    );
+
+    // STEP 5: If confirmed bookings exist, stop
+    if (bookings.rowCount! > 0) {
+        const error: any = new Error(
+            "Cannot delete event because it has confirmed bookings"
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    // STEP 6: Delete the event
+    const result = await pool.query(
+        `DELETE FROM events WHERE id = $1`,
+        [id]
+    );
 
     return result;
 }

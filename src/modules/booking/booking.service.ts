@@ -5,7 +5,9 @@ const bookTicketIntoDB = async (user_id: string, payload: IBooking) => {
     const { event_id, tickets_booked } = payload;
 
     if (!Number.isInteger(tickets_booked) || tickets_booked <= 0) {
-        throw new Error("Please provide a valid number of tickets")
+             const error: any = new Error("Please provide a valid number of tickets");
+        error.statusCode = 400;
+        throw error;
     }
 
     const eventResult = await pool.query(`
@@ -107,7 +109,7 @@ const cancelBookingIntoDB = async (id: string, user_id: string) => {
     }
 
     if (booking.status === 'cancelled') {
-        const error: any = new Error("Conflict")
+        const error: any = new Error("Booking is already cancelled")
         error.statusCode = 409;
         throw error;
     }
